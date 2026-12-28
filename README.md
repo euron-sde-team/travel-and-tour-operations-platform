@@ -36,10 +36,6 @@ vouchers included.
 
 ![Quotations](docs/screenshots/04-quotations.png)
 
-![Booking detail](docs/screenshots/05-booking-detail.png)
-
-![Finance dashboard](docs/screenshots/06-finance.png)
-
 ## Quickstart
 
 Prerequisites: Node ≥ 20, npm, Docker.
