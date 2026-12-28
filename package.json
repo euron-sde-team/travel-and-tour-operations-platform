@@ -1,0 +1,24 @@
+{
+  "name": "travel-and-tour-operations-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Travel & Tour Operations Platform — package design, quotations, bookings, supplier coordination and trip execution.",
+  "workspaces": [
+    "apps/server",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=apps/server & npm run dev --workspace=apps/web",
+    "test": "npm run test --workspace=apps/server && npm run test --workspace=apps/web",
+    "build": "npm run build --workspace=apps/server && npm run build --workspace=apps/web",
+    "db:migrate": "npm run db:migrate --workspace=apps/server",
+    "db:seed": "npm run db:seed --workspace=apps/server",
+    "start": "npm run start --workspace=apps/server"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

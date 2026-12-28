@@ -1,0 +1,24 @@
+# Local development only: Postgres for the app.
+# Start it with:  docker compose up -d postgres
+# The app reads DATABASE_URL from .env (see .env.example).
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: travel-tour-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: travel
+      POSTGRES_PASSWORD: travel-dev-only
+      POSTGRES_DB: travel_tour
+    ports:
+      - "5432:5432"
+    volumes:
+      - travel-tour-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U travel -d travel_tour"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  travel-tour-pgdata:
