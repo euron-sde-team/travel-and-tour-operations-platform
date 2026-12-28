@@ -37,7 +37,7 @@ servicesRouter.post('/', requireAuth, requireRole('admin', 'agency_owner', 'oper
     const service = await withTransaction(async (client) => {
       const inserted = await client.query(
         `INSERT INTO booking_services (booking_id, departure_id, service_type, supplier_id, description, service_date, quantity, unit_cost_minor, total_cost_minor)
-         SELECT $1, departure_id, $2, $3, $4, $5, $6, $7, $6 * $7 FROM bookings WHERE id = $1 RETURNING *`,
+         SELECT $1, departure_id, $2, $3, $4, $5, $6, $7, $6::int * $7::int FROM bookings WHERE id = $1 RETURNING *`,
         [body.booking_id, body.service_type, body.supplier_id ?? null, body.description, body.service_date ?? null, body.quantity, body.unit_cost_minor],
       );
       if (!inserted.rows[0]) throw notFound('Booking not found');
