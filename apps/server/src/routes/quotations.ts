@@ -37,7 +37,7 @@ function todayUtc(): string {
 }
 
 /** Lazily expire a sent quotation whose validity has passed. */
-async function expireIfStale(q: { id: string; status: string; valid_until: string | null }): Promise<void> {
+async function expireIfStale(q: Record<string, any>): Promise<void> {
   if (q.status === 'sent' && q.valid_until && q.valid_until < todayUtc()) {
     await query(`UPDATE quotations SET status = 'expired' WHERE id = $1 AND status = 'sent'`, [q.id]);
   }
@@ -59,8 +59,8 @@ quotationsRouter.post('/', requireAuth, requireRole('admin', 'agency_owner', 'co
   try {
     if (!req.user!.org_id) throw notFound('User has no organisation');
     const body = parseBody(quotationSchema, req.body);
-    const { breakdown } = await computeQuotePrice({ ...body, org_id: req.user!.org_id });
-    const { rows } = await withTransaction(async (client) => {
+    const { breakdown } = await computeQuotePrice({ ...body, departure_id: body.departure_id ?? null, org_id: req.user!.org_id });
+    const quotation = await withTransaction(async (client) => {
       const inserted = await client.query(
         `INSERT INTO quotations (org_id, package_id, departure_id, customer_name, customer_email, travellers, adults, children,
          rooms, addons, markup_pct, discount_pct, tax_pct, price_snapshot, valid_until, created_by)
@@ -70,9 +70,9 @@ quotationsRouter.post('/', requireAuth, requireRole('admin', 'agency_owner', 'co
          body.markup_pct, body.discount_pct, body.tax_pct, JSON.stringify(breakdown), body.valid_until ?? null, req.user!.id],
       );
       await audit(client, req.user!, 'quotation', inserted.rows[0].id, 'quotation.created', { total_minor: breakdown.total_minor });
-      return inserted.rows;
+      return inserted.rows[0];
     });
-    res.status(201).json({ quotation: rows[0] });
+    res.status(201).json({ quotation });
   } catch (err) { next(err); }
 });
 

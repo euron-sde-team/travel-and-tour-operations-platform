@@ -4,6 +4,7 @@ import { query, withTransaction } from '../db/pool';
 import { parseBody } from '../http/validate';
 import { requireAuth, requireRole } from '../auth/session';
 import { assertOrgAccess, loadOwned } from '../auth/scoped';
+import { poolQueryable } from '../db/queryable';
 import { audit } from '../db/audit';
 import { notFound, unprocessable } from '../http/errors';
 
@@ -119,7 +120,7 @@ packagesRouter.patch('/:id', requireAuth, requireRole('admin', 'agency_owner'), 
   try {
     const body = parseBody(packageSchema.partial(), req.body);
     const pkg = await loadOwned<{ id: string; org_id: string; status: string }>(
-      { query: (t, p) => query(t, p as never[]) }, 'SELECT * FROM packages WHERE id = $1', [req.params.id], req.user!,
+      poolQueryable, 'SELECT * FROM packages WHERE id = $1', [req.params.id], req.user!,
     );
     if (body.status === 'published') {
       const { rows: dayRows } = await query('SELECT 1 FROM itinerary_days WHERE package_id = $1 LIMIT 1', [pkg.id]);
@@ -142,7 +143,7 @@ packagesRouter.put('/:id/days', requireAuth, requireRole('admin', 'agency_owner'
     const dayNumbers = new Set(days.map((d) => d.day_number));
     if (dayNumbers.size !== days.length) throw unprocessable('Duplicate day numbers in itinerary');
     const pkg = await loadOwned<{ id: string; org_id: string }>(
-      { query: (t, p) => query(t, p as never[]) }, 'SELECT * FROM packages WHERE id = $1', [req.params.id], req.user!,
+      poolQueryable, 'SELECT * FROM packages WHERE id = $1', [req.params.id], req.user!,
     );
     await withTransaction(async (client) => {
       await client.query('DELETE FROM itinerary_days WHERE package_id = $1', [pkg.id]);

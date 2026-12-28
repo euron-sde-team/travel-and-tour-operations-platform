@@ -67,16 +67,16 @@ catalogueRouter.post('/suppliers', requireAuth, requireRole('admin', 'agency_own
   try {
     if (!req.user!.org_id) throw notFound('User has no organisation');
     const body = parseBody(supplierSchema, req.body);
-    const { rows } = await withTransaction(async (client) => {
+    const supplier = await withTransaction(async (client) => {
       const inserted = await client.query(
         `INSERT INTO suppliers (org_id, name, type, contact_name, contact_email, contact_phone)
          VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
         [req.user!.org_id, body.name, body.type, body.contact_name ?? null, body.contact_email ?? null, body.contact_phone ?? null],
       );
       await audit(client, req.user!, 'supplier', inserted.rows[0].id, 'supplier.created', { name: body.name, type: body.type });
-      return inserted.rows;
+      return inserted.rows[0];
     });
-    res.status(201).json({ supplier: rows[0] });
+    res.status(201).json({ supplier });
   } catch (err) { next(err); }
 });
 

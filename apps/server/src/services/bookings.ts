@@ -1,9 +1,11 @@
 import { PoolClient } from 'pg';
 import { conflict, notFound, unprocessable } from '../http/errors';
 import { query, withTransaction } from '../db/pool';
+import type { Queryable } from '../db/queryable';
 import { audit } from '../db/audit';
 import { priceQuote, DEFAULT_POLICY, type PriceBreakdown } from '../domain/pricing';
 import { seatsTaken } from '../routes/departures';
+import { clientQueryable } from '../db/queryable';
 import type { AuthedUser } from '../auth/types';
 import { assertOrgAccess } from '../auth/scoped';
 
@@ -83,7 +85,7 @@ export async function convertQuotation(
     if (dep.status !== 'open') throw conflict(`Departure is ${dep.status}; bookings are closed`);
     if (new Date(dep.cutoff_at).getTime() <= Date.now()) throw conflict('Departure booking cut-off has passed');
 
-    const taken = await seatsTaken({ query: (t, p) => client.query(t, p as never[]) }, dep.id);
+    const taken = await seatsTaken(clientQueryable(client), dep.id);
     if (taken + quote.travellers > dep.capacity_seats) {
       throw conflict(`Not enough seats: ${dep.capacity_seats - taken} of ${dep.capacity_seats} remaining, ${quote.travellers} requested`);
     }
@@ -116,10 +118,9 @@ export async function convertQuotation(
   });
 }
 
-export async function loadBookingForUser(db: PoolClient | typeof query, id: string, user: AuthedUser) {
-  const result = typeof db === 'function' ? await (db as typeof query)('SELECT * FROM bookings WHERE id = $1', [id])
-    : await db.query('SELECT * FROM bookings WHERE id = $1', [id]);
-  const booking = result.rows[0];
+export async function loadBookingForUser(db: Queryable, id: string, user: AuthedUser) {
+  const { rows } = await db.query('SELECT * FROM bookings WHERE id = $1', [id]);
+  const booking = rows[0];
   if (!booking) throw notFound('Booking not found');
   assertOrgAccess(user, booking.org_id);
   return booking;

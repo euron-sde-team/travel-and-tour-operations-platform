@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { query, withTransaction } from '../db/pool';
 import { parseBody } from '../http/validate';
 import { requireAuth, requireRole } from '../auth/session';
-import { assertOrgAccess, loadOwned } from '../auth/scoped';
+import { loadOwned } from '../auth/scoped';
+import { poolQueryable, type Queryable } from '../db/queryable';
 import { audit } from '../db/audit';
 import { notFound, unprocessable, conflict } from '../http/errors';
 
@@ -24,7 +25,7 @@ const departureSchema = z.object({
  * Cancelled bookings free their seats. Caller must hold the departure row
  * lock when this matters (convert/cancel do, inside a transaction).
  */
-export async function seatsTaken(db: { query: <T>(text: string, params?: unknown[]) => Promise<{ rows: T[] }> }, departureId: string): Promise<number> {
+export async function seatsTaken(db: Queryable, departureId: string): Promise<number> {
   const { rows } = await db.query<{ taken: string }>(
     `SELECT COALESCE(SUM(travellers), 0)::bigint AS taken FROM bookings
      WHERE departure_id = $1 AND status IN ('confirmed', 'in_progress')`,
@@ -50,7 +51,7 @@ departuresRouter.post('/', requireAuth, requireRole('admin', 'agency_owner', 'op
     if (!req.user!.org_id) throw notFound('User has no organisation');
     const body = parseBody(departureSchema, req.body);
     if (body.return_date < body.departure_date) throw unprocessable('return_date must be on or after departure_date');
-    const { rows } = await withTransaction(async (client) => {
+    const departure = await withTransaction(async (client) => {
       const pkg = await client.query('SELECT id FROM packages WHERE id = $1 AND org_id = $2', [body.package_id, req.user!.org_id]);
       if (!pkg.rows[0]) throw notFound('Package not found');
       const inserted = await client.query(
@@ -59,18 +60,18 @@ departuresRouter.post('/', requireAuth, requireRole('admin', 'agency_owner', 'op
         [body.package_id, req.user!.org_id, body.departure_date, body.return_date, body.capacity_seats, body.min_group_size, body.cutoff_at, body.base_price_minor],
       );
       await audit(client, req.user!, 'departure', inserted.rows[0].id, 'departure.created', { departure_date: body.departure_date, capacity: body.capacity_seats });
-      return inserted.rows;
+      return inserted.rows[0];
     });
-    res.status(201).json({ departure: rows[0] });
+    res.status(201).json({ departure });
   } catch (err) { next(err); }
 });
 
 departuresRouter.get('/:id', requireAuth, async (req, res, next) => {
   try {
-    const dep = await loadOwned<{ id: string; org_id: string }>(
-      { query: (t, p) => query(t, p as never[]) }, 'SELECT * FROM departures WHERE id = $1', [req.params.id], req.user!,
+    const dep = await loadOwned<{ id: string; org_id: string; capacity_seats: number; departure_date: string; return_date: string }>(
+      poolQueryable, 'SELECT * FROM departures WHERE id = $1', [req.params.id], req.user!,
     );
-    const taken = await seatsTaken({ query: (t, p) => query(t, p as never[]) }, dep.id);
+    const taken = await seatsTaken(poolQueryable, dep.id);
     res.json({ departure: { ...dep, seats_taken: taken, seats_available: dep.capacity_seats - taken } });
   } catch (err) { next(err); }
 });
@@ -79,13 +80,13 @@ departuresRouter.patch('/:id', requireAuth, requireRole('admin', 'agency_owner',
   try {
     const body = parseBody(departureSchema.partial().omit({ package_id: true }), req.body);
     const dep = await loadOwned<{ id: string; org_id: string; departure_date: string; return_date: string; capacity_seats: number }>(
-      { query: (t, p) => query(t, p as never[]) }, 'SELECT * FROM departures WHERE id = $1', [req.params.id], req.user!,
+      poolQueryable, 'SELECT * FROM departures WHERE id = $1', [req.params.id], req.user!,
     );
     const newReturn = body.return_date ?? dep.return_date;
     const newDeparture = body.departure_date ?? dep.departure_date;
     if (newReturn < newDeparture) throw unprocessable('return_date must be on or after departure_date');
     if (body.capacity_seats !== undefined) {
-      const taken = await seatsTaken({ query: (t, p) => query(t, p as never[]) }, dep.id);
+      const taken = await seatsTaken(poolQueryable, dep.id);
       if (body.capacity_seats < taken) throw conflict('Capacity cannot be reduced below seats already booked');
     }
     const fields = Object.keys(body) as (keyof typeof body)[];
@@ -99,12 +100,10 @@ departuresRouter.patch('/:id', requireAuth, requireRole('admin', 'agency_owner',
 departuresRouter.post('/:id/close', requireAuth, requireRole('admin', 'agency_owner', 'operations'), async (req, res, next) => {
   try {
     const dep = await loadOwned<{ id: string; org_id: string; status: string }>(
-      { query: (t, p) => query(t, p as never[]) }, 'SELECT * FROM departures WHERE id = $1', [req.params.id], req.user!,
+      poolQueryable, 'SELECT * FROM departures WHERE id = $1', [req.params.id], req.user!,
     );
     if (dep.status !== 'open') throw conflict(`Departure is already ${dep.status}`);
     const { rows } = await query(`UPDATE departures SET status = 'closed' WHERE id = $1 RETURNING *`, [dep.id]);
     res.json({ departure: rows[0] });
   } catch (err) { next(err); }
 });
-
-export { assertOrgAccess };

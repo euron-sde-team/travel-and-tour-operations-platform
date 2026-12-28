@@ -25,18 +25,20 @@ export function originGuard(req: Request, _res: Response, next: NextFunction): v
   next();
 }
 
-export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction): void {
+export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction): void {
   if (err instanceof HttpError) {
-    return res.status(err.status).json({
+    res.status(err.status).json({
       error: { code: err.code, message: err.message, requestId: res.locals.requestId },
     });
+    return;
   }
   // Postgres unique / FK / check violations -> 409, everything else 500.
   const pgErr = err as { code?: string; detail?: string };
   if (pgErr.code === '23505' || pgErr.code === '23503' || pgErr.code === '23514') {
-    return res.status(409).json({
+    res.status(409).json({
       error: { code: 'conflict', message: 'The request conflicts with existing data.', requestId: res.locals.requestId },
     });
+    return;
   }
   console.error(`[${res.locals.requestId}]`, err);
   res.status(500).json({

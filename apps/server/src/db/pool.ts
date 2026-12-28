@@ -6,12 +6,14 @@ export const pool = new Pool({
   max: 10,
 });
 
-export async function query<R extends QueryResultRow = QueryResultRow>(
+export type Row = Record<string, any>;
+
+export async function query<R extends Row = Row>(
   text: string,
   params: unknown[] = [],
 ): Promise<{ rows: R[]; rowCount: number | null }> {
   const result = await pool.query<R>(text, params as never[]);
-  return { rows: result.rows, rowCount: result.rowCount };
+  return { rows: result.rows as R[], rowCount: result.rowCount };
 }
 
 /** Run fn inside a transaction; rolls back on any throw. */

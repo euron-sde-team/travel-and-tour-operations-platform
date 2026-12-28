@@ -44,7 +44,8 @@ export function clearSessionCookie(res: Response): void {
 /** Load the user from the session cookie, or 401. Verifies the user still exists. */
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const token = parseCookies(req.headers.cookie ?? {})[SESSION_COOKIE];
+    const cookies = parseCookies(typeof req.headers.cookie === 'string' ? req.headers.cookie : '');
+    const token = cookies[SESSION_COOKIE];
     if (!token) throw unauthorized();
     const payload = jwt.verify(token, config.jwtSecret) as SessionPayload;
     const { rows } = await query<{
