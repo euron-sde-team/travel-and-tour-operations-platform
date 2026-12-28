@@ -104,15 +104,15 @@ export interface Quotation {
   price_snapshot: {
     currency: string;
     travellers: number;
-    base_minor: number;
-    addons_minor: number;
+    base_total_minor: number;
+    addons_total_minor: number;
     subtotal_minor: number;
-    markup_minor: number;
-    discount_minor: number;
-    tax_minor: number;
+    markup_amount_minor: number;
+    discount_amount_minor: number;
+    tax_amount_minor: number;
     total_minor: number;
     deposit_minor: number;
-    outstanding_minor: number;
+    balance_minor: number;
   };
   status: 'draft' | 'sent' | 'accepted' | 'expired' | 'converted' | 'rejected';
   valid_until: string | null;

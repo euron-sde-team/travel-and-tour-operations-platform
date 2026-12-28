@@ -120,10 +120,10 @@ export function QuotationCard({ quotation, onChanged }: { quotation: Quotation; 
         <Badge tone={quotation.status === 'accepted' ? 'green' : quotation.status === 'sent' ? 'blue' : 'amber'}>{quotation.status}</Badge>
       </div>
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
-        <div>Base <dd className="font-medium tabular-nums">{formatMoney(s.base_minor, s.currency)}</dd></div>
-        <div>Markup <dd className="font-medium tabular-nums">{formatMoney(s.markup_minor, s.currency)}</dd></div>
-        <div>Discount <dd className="font-medium tabular-nums">−{formatMoney(s.discount_minor, s.currency)}</dd></div>
-        <div>Tax <dd className="font-medium tabular-nums">{formatMoney(s.tax_minor, s.currency)}</dd></div>
+        <div>Base <dd className="font-medium tabular-nums">{formatMoney(s.base_total_minor, s.currency)}</dd></div>
+        <div>Markup <dd className="font-medium tabular-nums">{formatMoney(s.markup_amount_minor, s.currency)}</dd></div>
+        <div>Discount <dd className="font-medium tabular-nums">−{formatMoney(s.discount_amount_minor, s.currency)}</dd></div>
+        <div>Tax <dd className="font-medium tabular-nums">{formatMoney(s.tax_amount_minor, s.currency)}</dd></div>
       </dl>
       <p className="mt-3 text-sm">Total <strong className="text-base tabular-nums">{formatMoney(s.total_minor, s.currency)}</strong> · Deposit due {formatMoney(s.deposit_minor, s.currency)}</p>
       <Notice error={error} />
