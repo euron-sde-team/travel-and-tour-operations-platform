@@ -52,22 +52,28 @@ test('guide cannot read financial records', async () => {
   assert.equal(res.status, 403);
 });
 
-test('traveller cannot list agency bookings', async () => {
+test('traveller sees only bookings in their own name', async () => {
   const res = await api.request('GET', '/api/bookings', { cookie: travellerCookie });
-  assert.equal(res.status, 403);
+  assert.equal(res.status, 200);
+  assert.ok(res.json.bookings.every((b: any) => b.customer_email.toLowerCase() === 'traveller@example.com'));
 });
 
 test('finance can see the finance summary', async () => {
   const res = await api.request('GET', '/api/finance/summary', { cookie: financeCookie });
   assert.equal(res.status, 200);
-  assert.ok(res.json.collections_minor >= 0);
+  assert.ok(res.json.totals.collected_minor >= 0);
 });
 
 test('public catalogue exposes only published packages', async () => {
-  const res = await api.request('GET', '/api/packages?status=published');
+  const res = await api.request('GET', '/api/packages/public');
   assert.equal(res.status, 200);
   assert.ok(Array.isArray(res.json.packages));
+  assert.ok(res.json.packages.length > 0);
   assert.ok(res.json.packages.every((p: any) => p.status === 'published'));
+  // The authenticated list is org-scoped and may include drafts.
+  const staff = await api.request('GET', '/api/packages', { cookie: consultantCookie });
+  assert.equal(staff.status, 200);
+  assert.ok(Array.isArray(staff.json.packages));
 });
 
 test('quote flow: create, send, accept, convert freezes the price', async () => {
@@ -138,7 +144,8 @@ test('operations can generate manifest and vouchers for a departure', async () =
   const manifest = await api.request('GET', `/api/operations/departures/${keralaDepId}/manifest`, { cookie: opsCookie });
   assert.equal(manifest.status, 200);
   assert.ok(Array.isArray(manifest.json.manifest));
-  const vouchers = await api.request('GET', `/api/operations/departures/${keralaDepId}/vouchers`, { cookie: opsCookie });
+  const { rows } = await query(`SELECT id FROM bookings WHERE departure_id = $1 LIMIT 1`, [keralaDepId]);
+  const vouchers = await api.request('GET', `/api/operations/bookings/${rows[0].id}/vouchers`, { cookie: opsCookie });
   assert.equal(vouchers.status, 200);
   assert.ok(Array.isArray(vouchers.json.vouchers));
 });

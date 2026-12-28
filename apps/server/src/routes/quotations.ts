@@ -128,7 +128,9 @@ quotationsRouter.post('/:id/reject', requireAuth, requireRole('traveller'), asyn
 
 quotationsRouter.post('/:id/convert', requireAuth, requireRole('admin', 'agency_owner', 'consultant'), async (req, res, next) => {
   try {
-    const result = await convertQuotation(req.user!, req.params.id, req.headers['idempotency-key']?.toString());
+    const headerKey = req.headers['idempotency-key']?.toString();
+    const bodyKey = typeof req.body?.idempotency_key === 'string' ? req.body.idempotency_key : undefined;
+    const result = await convertQuotation(req.user!, req.params.id, headerKey ?? bodyKey);
     res.status(result.replayed ? 200 : 201).json({ booking: result.booking, replayed: result.replayed });
   } catch (err) { next(err); }
 });
