@@ -48,6 +48,15 @@ servicesRouter.post('/', requireAuth, requireRole('admin', 'agency_owner', 'oper
   } catch (err) { next(err); }
 });
 
+/** List supplier services for one booking (org-scoped). */
+servicesRouter.get('/by-booking/:bookingId', requireAuth, async (req, res, next) => {
+  try {
+    assertOrgAccess(req.user!, await loadBookingOrg(req.params.bookingId));
+    const { rows } = await query('SELECT * FROM booking_services WHERE booking_id = $1 ORDER BY created_at', [req.params.bookingId]);
+    res.json({ services: rows });
+  } catch (err) { next(err); }
+});
+
 servicesRouter.patch('/:id', requireAuth, requireRole('admin', 'agency_owner', 'operations'), async (req, res, next) => {
   try {
     const body = parseBody(z.object({
