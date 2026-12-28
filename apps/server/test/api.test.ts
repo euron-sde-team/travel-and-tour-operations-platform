@@ -61,7 +61,7 @@ test('traveller sees only bookings in their own name', async () => {
 test('finance can see the finance summary', async () => {
   const res = await api.request('GET', '/api/finance/summary', { cookie: financeCookie });
   assert.equal(res.status, 200);
-  assert.ok(res.json.totals.collected_minor >= 0);
+  assert.ok(res.json.collections_minor >= 0);
 });
 
 test('public catalogue exposes only published packages', async () => {

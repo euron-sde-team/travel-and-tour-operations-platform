@@ -45,7 +45,30 @@ financeRouter.get('/summary', requireAuth, requireRole('admin', 'agency_owner', 
       }),
       { total_minor: 0, collected_minor: 0, outstanding_minor: 0, supplier_cost_minor: 0, refunded_minor: 0 },
     );
-    res.json({ bookings: enriched, totals });
+    const byStatus: Record<string, number> = {};
+    for (const r of rows) {
+      const s = String(r.status);
+      byStatus[s] = (byStatus[s] ?? 0) + 1;
+    }
+    const recentScope = req.user!.role === 'admin' ? '' : ' AND b.org_id = $1';
+    const { rows: recent } = await query(
+      `SELECT p.*, b.reference AS booking_reference
+       FROM payments p JOIN bookings b ON b.id = p.booking_id
+       WHERE p.status = 'recorded'${recentScope}
+       ORDER BY p.recorded_at DESC LIMIT 10`,
+      req.user!.role === 'admin' ? [] : [req.user!.org_id],
+    );
+    const summary = {
+      gross_bookings_minor: totals.total_minor,
+      collections_minor: totals.collected_minor,
+      collected_minor: totals.collected_minor,
+      outstanding_minor: totals.outstanding_minor,
+      refunded_minor: totals.refunded_minor,
+      supplier_cost_minor: totals.supplier_cost_minor,
+      by_status: byStatus,
+      recent_payments: recent,
+    };
+    res.json({ ...summary, summary, bookings: enriched, totals });
   } catch (err) { next(err); }
 });
 
