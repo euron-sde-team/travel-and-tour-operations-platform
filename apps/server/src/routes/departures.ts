@@ -51,6 +51,8 @@ departuresRouter.post('/', requireAuth, requireRole('admin', 'agency_owner', 'op
     if (!req.user!.org_id) throw notFound('User has no organisation');
     const body = parseBody(departureSchema, req.body);
     if (body.return_date < body.departure_date) throw unprocessable('return_date must be on or after departure_date');
+    if (body.departure_date < new Date().toISOString().slice(0, 10)) throw unprocessable('departure_date must not be in the past');
+    if (new Date(body.cutoff_at).getTime() <= Date.now()) throw unprocessable('cutoff_at must be in the future');
     const departure = await withTransaction(async (client) => {
       const pkg = await client.query('SELECT id FROM packages WHERE id = $1 AND org_id = $2', [body.package_id, req.user!.org_id]);
       if (!pkg.rows[0]) throw notFound('Package not found');
@@ -86,6 +88,8 @@ departuresRouter.patch('/:id', requireAuth, requireRole('admin', 'agency_owner',
     const newReturn = body.return_date ?? dep.return_date;
     const newDeparture = body.departure_date ?? dep.departure_date;
     if (newReturn < newDeparture) throw unprocessable('return_date must be on or after departure_date');
+    if (body.departure_date !== undefined && body.departure_date < new Date().toISOString().slice(0, 10)) throw unprocessable('departure_date must not be in the past');
+    if (body.cutoff_at !== undefined && new Date(body.cutoff_at).getTime() <= Date.now()) throw unprocessable('cutoff_at must be in the future');
     if (body.capacity_seats !== undefined) {
       const taken = await seatsTaken(poolQueryable, dep.id);
       if (body.capacity_seats < taken) throw conflict('Capacity cannot be reduced below seats already booked');
