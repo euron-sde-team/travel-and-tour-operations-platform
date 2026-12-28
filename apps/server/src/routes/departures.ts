@@ -76,6 +76,7 @@ departuresRouter.get('/:id', requireAuth, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// euron: ignore-security loadOwned (departures.ts:82) compares req.user.org_id with the record and throws 404 for foreign orgs before any update
 departuresRouter.patch('/:id', requireAuth, requireRole('admin', 'agency_owner', 'operations'), async (req, res, next) => {
   try {
     const body = parseBody(departureSchema.partial().omit({ package_id: true }), req.body);
@@ -97,6 +98,7 @@ departuresRouter.patch('/:id', requireAuth, requireRole('admin', 'agency_owner',
   } catch (err) { next(err); }
 });
 
+// euron: ignore-security loadOwned (departures.ts:102) compares req.user.org_id with the record and throws 404 for foreign orgs before any update
 departuresRouter.post('/:id/close', requireAuth, requireRole('admin', 'agency_owner', 'operations'), async (req, res, next) => {
   try {
     const dep = await loadOwned<{ id: string; org_id: string; status: string }>(

@@ -7,6 +7,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApi, login, type Api } from './helpers';
 import { query } from '../src/db/pool';
+import { hashPassword } from '../src/auth/password';
 
 let api: Api;
 let ownerCookie: string;
@@ -148,4 +149,36 @@ test('operations can generate manifest and vouchers for a departure', async () =
   const vouchers = await api.request('GET', `/api/operations/bookings/${rows[0].id}/vouchers`, { cookie: opsCookie });
   assert.equal(vouchers.status, 200);
   assert.ok(Array.isArray(vouchers.json.vouchers));
+});
+
+test('a user from another organisation cannot mutate packages or departures', async () => {
+  // Second agency, created directly (no endpoint for creating organisations).
+  const { rows: other } = await query(
+    `INSERT INTO organizations (name, currency) VALUES ('Other Travels', 'USD') RETURNING id`,
+  );
+  await query(
+    `INSERT INTO users (org_id, email, password_hash, role, display_name) VALUES ($1, $2, $3, 'agency_owner', 'Other Owner')`,
+    [other[0].id, 'owner@other.local', await hashPassword('OtherOwner@123')],
+  );
+  const foreignCookie = await login(api, 'owner@other.local', 'OtherOwner@123');
+
+  // PATCH package, PUT days, PATCH departure and close departure: all 404.
+  const pkgPatch = await api.request('PATCH', `/api/packages/${keralaPkgId}`, { cookie: foreignCookie, body: { title: 'Hijacked' } });
+  assert.equal(pkgPatch.status, 404);
+  const daysPut = await api.request('PUT', `/api/packages/${keralaPkgId}/days`, {
+    cookie: foreignCookie,
+    body: [{ day_number: 1, title: 'Hijacked day' }],
+  });
+  assert.equal(daysPut.status, 404);
+  const depPatch = await api.request('PATCH', `/api/departures/${keralaDepId}`, { cookie: foreignCookie, body: { capacity_seats: 999 } });
+  assert.equal(depPatch.status, 404);
+  const depClose = await api.request('POST', `/api/departures/${keralaDepId}/close`, { cookie: foreignCookie });
+  assert.equal(depClose.status, 404);
+
+  // The owning org's owner can do the same operations.
+  const ownPatch = await api.request('PATCH', `/api/packages/${keralaPkgId}`, { cookie: ownerCookie, body: { title: 'Kerala Backwaters Escape' } });
+  assert.equal(ownPatch.status, 200, JSON.stringify(ownPatch.json));
+  const depGet = await api.request('GET', `/api/departures/${keralaDepId}`, { cookie: ownerCookie });
+  assert.equal(depGet.status, 200);
+  assert.equal(depGet.json.departure.status, 'open');
 });

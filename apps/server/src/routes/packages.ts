@@ -116,6 +116,7 @@ packagesRouter.get('/:id', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// euron: ignore-security loadOwned (packages.ts:122) compares req.user.org_id with the record and throws 404 for foreign orgs before any update
 packagesRouter.patch('/:id', requireAuth, requireRole('admin', 'agency_owner'), async (req, res, next) => {
   try {
     const body = parseBody(packageSchema.partial(), req.body);
@@ -137,6 +138,7 @@ packagesRouter.patch('/:id', requireAuth, requireRole('admin', 'agency_owner'), 
   } catch (err) { next(err); }
 });
 
+// euron: ignore-security loadOwned (packages.ts:145) compares req.user.org_id with the record and throws 404 for foreign orgs before any update
 packagesRouter.put('/:id/days', requireAuth, requireRole('admin', 'agency_owner'), async (req, res, next) => {
   try {
     const days = parseBody(z.array(itineraryDaySchema), req.body);
