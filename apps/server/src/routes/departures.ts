@@ -38,11 +38,18 @@ departuresRouter.get('/', requireAuth, async (req, res, next) => {
   try {
     const { rows } = await query(
       req.user!.role === 'admin'
-        ? `SELECT d.*, p.title AS package_title FROM departures d JOIN packages p ON p.id = d.package_id ORDER BY d.departure_date`
-        : `SELECT d.*, p.title AS package_title FROM departures d JOIN packages p ON p.id = d.package_id WHERE d.org_id = $1 ORDER BY d.departure_date`,
+        ? `SELECT d.*, p.title AS package_title,
+                  COALESCE((SELECT SUM(travellers) FROM bookings
+                             WHERE departure_id = d.id AND status IN ('confirmed', 'in_progress')), 0)::int AS seats_taken
+           FROM departures d JOIN packages p ON p.id = d.package_id ORDER BY d.departure_date`
+        : `SELECT d.*, p.title AS package_title,
+                  COALESCE((SELECT SUM(travellers) FROM bookings
+                             WHERE departure_id = d.id AND status IN ('confirmed', 'in_progress')), 0)::int AS seats_taken
+           FROM departures d JOIN packages p ON p.id = d.package_id WHERE d.org_id = $1 ORDER BY d.departure_date`,
       req.user!.role === 'admin' ? [] : [req.user!.org_id],
     );
-    res.json({ departures: rows });
+    const departures = rows.map((d: any) => ({ ...d, seats_remaining: d.capacity_seats - Number(d.seats_taken) }));
+    res.json({ departures });
   } catch (err) { next(err); }
 });
 

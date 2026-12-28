@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { api, formatMoney, type Departure, type Package } from '../api';
-import { Badge, Card, EmptyState, Notice, Spinner } from '../components/ui';
+import { api, formatMoney, type Departure } from '../api';
+import { Badge, DataTable, EmptyState, Notice, PageHeading, Skeleton, formatDate, humanize, statusTone, thClass, tdClass } from '../components/ui';
 
 export default function Departures() {
   const [rows, setRows] = useState<Array<Departure & { package_title?: string }> | null>(null);
@@ -13,37 +13,56 @@ export default function Departures() {
   }, []);
 
   if (error) return <Notice error={error} />;
-  if (!rows) return <Spinner />;
+
+  if (!rows) {
+    return (
+      <div className="space-y-6">
+        <PageHeading title="Departures" subtitle="Fixed-date departures, capacity and booking cut-offs." />
+        <div className="space-y-3">{[0, 1].map((i) => <Skeleton key={i} className="h-16" />)}</div>
+      </div>
+    );
+  }
+
   if (rows.length === 0) return <EmptyState title="No departures yet" hint="Create a departure for a published package." />;
 
   return (
-    <Card>
-      <table className="w-full text-sm">
+    <div className="space-y-6">
+      <PageHeading title="Departures" subtitle="Fixed-date departures, capacity and booking cut-offs." />
+      <DataTable>
         <thead>
-          <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
-            <th className="px-4 py-3">Package</th>
-            <th className="px-4 py-3">Departure</th>
-            <th className="px-4 py-3">Return</th>
-            <th className="px-4 py-3">Seats</th>
-            <th className="px-4 py-3">Price</th>
-            <th className="px-4 py-3">Status</th>
+          <tr className="border-b border-ink-100 bg-ink-50/60">
+            <th className={thClass}>Package</th>
+            <th className={thClass}>Departure</th>
+            <th className={`${thClass} hidden md:table-cell`}>Return</th>
+            <th className={thClass}>Seats</th>
+            <th className={`${thClass} text-right`}>Price</th>
+            <th className={thClass}>Status</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((d) => (
-            <tr key={d.id} className="border-b border-slate-100 last:border-0">
-              <td className="px-4 py-3 font-medium">{d.package_title ?? d.package_id.slice(0, 8)}</td>
-              <td className="px-4 py-3 tabular-nums">{d.departure_date}</td>
-              <td className="px-4 py-3 tabular-nums">{d.return_date}</td>
-              <td className="px-4 py-3 tabular-nums">{d.seats_taken} / {d.capacity_seats} taken</td>
-              <td className="px-4 py-3 tabular-nums">{formatMoney(d.base_price_minor)}</td>
-              <td className="px-4 py-3"><Badge tone={d.status === 'open' ? 'green' : d.status === 'closed' ? 'amber' : 'red'}>{d.status}</Badge></td>
-            </tr>
-          ))}
+          {rows.map((d) => {
+            const taken = d.seats_taken ?? 0;
+            const pct = d.capacity_seats > 0 ? Math.min(100, Math.round((taken / d.capacity_seats) * 100)) : 0;
+            return (
+              <tr key={d.id} className="border-b border-ink-100 transition hover:bg-ocean-50/40 last:border-0">
+                <td className={`${tdClass} font-semibold text-ink-950`}>{d.package_title ?? d.package_id.slice(0, 8)}</td>
+                <td className={`${tdClass} tabular-nums`}>{formatDate(d.departure_date)}</td>
+                <td className={`${tdClass} hidden tabular-nums md:table-cell`}>{formatDate(d.return_date)}</td>
+                <td className={`${tdClass} min-w-40`}>
+                  <div className="flex items-center gap-2.5">
+                    <span className="tabular-nums">{taken} / {d.capacity_seats}</span>
+                    <span className="h-1.5 w-20 overflow-hidden rounded-full bg-ink-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${pct}% of seats taken`}>
+                      <span className={`block h-full rounded-full ${pct >= 90 ? 'bg-amber-brand' : 'bg-ocean-500'}`} style={{ width: `${pct}%` }} />
+                    </span>
+                  </div>
+                </td>
+                <td className={`${tdClass} text-right font-semibold tabular-nums text-ink-950`}>{formatMoney(d.base_price_minor)}</td>
+                <td className={tdClass}><Badge tone={statusTone(d.status)}>{humanize(d.status)}</Badge></td>
+              </tr>
+            );
+          })}
         </tbody>
-      </table>
-    </Card>
+      </DataTable>
+    </div>
   );
 }
-
-export type { Package };

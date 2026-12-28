@@ -1,17 +1,100 @@
 @import "tailwindcss";
 
+/* ---------------------------------------------------------------------------
+   Design tokens — the single source of truth for the whole UI.
+   Deep-ocean teal as the primary surface, warm amber as the one accent,
+   Fraunces for display headings, Inter for everything else.
+   --------------------------------------------------------------------------- */
 @theme {
-  --font-sans: "Inter", ui-sans-system, system-ui, sans-serif;
-  --color-brand-50: #eff6ff;
-  --color-brand-600: #2563eb;
-  --color-brand-700: #1d4ed8;
-  --color-ink: #0f172a;
+  --font-sans: "Inter", ui-sans-system, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+
+  --color-ocean-50: #eff8f7;
+  --color-ocean-100: #d7efec;
+  --color-ocean-200: #b2ded9;
+  --color-ocean-300: #82c6c0;
+  --color-ocean-400: #4faaa1;
+  --color-ocean-500: #358b83;
+  --color-ocean-600: #2a6e68;
+  --color-ocean-700: #245754;
+  --color-ocean-800: #1f4745;
+  --color-ocean-900: #1b3c3a;
+  --color-ocean-950: #0f2422;
+
+  --color-sand-50: #fdfaf5;
+  --color-sand-100: #f9f2e5;
+  --color-sand-200: #f0e2c6;
+  --color-sand-300: #e3ca9a;
+
+  --color-amber-brand: #e8a93d;
+  --color-amber-brand-deep: #c98a1f;
+
+  --color-ink-50: #f6f7f7;
+  --color-ink-100: #e9edec;
+  --color-ink-200: #d4dbd9;
+  --color-ink-300: #aebbb7;
+  --color-ink-400: #7d8d89;
+  --color-ink-500: #5d6f6b;
+  --color-ink-600: #455653;
+  --color-ink-700: #354640;
+  --color-ink-800: #27332f;
+  --color-ink-900: #1a2320;
+  --color-ink-950: #101714;
+
+  --shadow-card: 0 1px 2px rgb(16 23 20 / 0.05), 0 1px 3px rgb(16 23 20 / 0.04);
+  --shadow-lift: 0 12px 28px -12px rgb(16 23 20 / 0.22), 0 4px 10px -6px rgb(16 23 20 / 0.12);
+  --shadow-pop: 0 20px 44px -16px rgb(16 23 20 / 0.35), 0 6px 16px -8px rgb(16 23 20 / 0.2);
+
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+
+  --animate-fade-up: fade-up 0.22s ease-out both;
+  --animate-fade-in: fade-in 0.18s ease-out both;
+  --animate-pulse-dot: pulse-dot 1.6s ease-in-out infinite;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
 }
 
 html {
   font-family: var(--font-sans);
+  scroll-behavior: smooth;
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  background-color: var(--color-sand-50);
+  color: var(--color-ink-900);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Visible focus ring everywhere, driven by the token palette. */
+:focus-visible {
+  outline: 2px solid var(--color-ocean-600);
+  outline-offset: 2px;
+}
+
+/* Thin, quiet scrollbars inside tables / panels. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-ink-300) transparent;
+}
+
+/* Respect reduced motion: kill entrance animation. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
